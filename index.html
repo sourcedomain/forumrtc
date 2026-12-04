@@ -7,57 +7,50 @@
   <meta name="description" content="topics, discussions">
   <title>forumRTC</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="neutral.css">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#" aria-label="Forum RTC home"><span class="brand-mark">fo</span><span>forumRTC</span></a>
     <div class="top-actions">
-      <span class="network-indicator"><i id="network-dot"></i><span id="peer-count">start a discussion</span></span>
-      <button class="button button-secondary" id="rtc-button" type="button">Peers</button>
+      <span class="network-indicator" aria-label="Connection status"><i id="network-dot"></i><span id="peer-count" class="sr-only">Offline</span></span>
+      <button class="button button-secondary icon-only" id="rtc-button" type="button" aria-label="Connect peers" title="Connect peers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7-1a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.5 13c-4.1 0-7 2-7 4.5V20h14v-2.5c0-2.5-2.9-4.5-7-4.5Zm7-.2c-.8 0-1.6.1-2.3.3 1.8 1 2.8 2.5 2.8 4.4V20H21v-2.5c0-2.7-2.4-4.7-5.5-4.7Z"/></svg></button>
     </div>
   </header>
 
   <main class="layout">
     <aside class="sidebar">
-      <div class="sidebar-heading"><span>Topics</span><button class="icon-button" id="add-topic-button" type="button" aria-label="Add a topic" title="Add a topic">+</button></div>
       <nav id="topic-list" aria-label="Topics"></nav>
-      <div class="sidebar-note"><p><strong>Discussion happens here</strong></p></div>
     </aside>
 
     <section class="content">
-      <div class="welcome-strip">Welcome</div>
-      <div class="topic-header"><div><div class="eyebrow" id="topic-eyebrow">TOPIC</div><h1 id="topic-title"></h1><p id="topic-description"></p></div><button class="button button-secondary share-topic" id="share-topic-button" type="button"><span>Share</span></button></div>
+      <div class="topic-header"><div><h1 id="topic-title"></h1><p id="topic-description"></p></div><button class="button button-secondary icon-only share-topic" id="share-topic-button" type="button" aria-label="Share topic" title="Share topic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.1c-1.1 0-2.1.4-2.8 1.1l-7.1-4.1c.1-.3.1-.6.1-.9s0-.6-.1-.9l7.1-4.1A3.9 3.9 0 1 0 14 4.8l-7.1 4.1a4 4 0 1 0 0 6.2l7.1 4.1A4 4 0 1 0 18 16.1Z"/></svg></button></div>
 
       <form class="composer" id="post-form">
         <label class="sr-only" for="post-input">Start discussion</label>
         <textarea id="post-input" maxlength="1200" rows="4" required></textarea>
-        <div class="composer-footer"><span><a href="#">WebRTC notice</a></span><button class="button button-primary" type="submit">Send</button></div>
+        <div class="composer-footer"><button class="button button-primary icon-only" type="submit" aria-label="Send" title="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 18-8L3 4v6l13 2-13 2v6Z"/></svg></button></div>
       </form>
 
-      <div class="feed-heading"><h2>Recent discussions</h2><span id="discussion-count"></span></div>
+      <div class="feed-heading"><h2 class="sr-only">Discussions</h2><span id="discussion-count"></span></div>
       <div id="discussion-list" class="discussion-list"></div>
-      <footer>forumRTC is peer-to-peer</footer>
     </section>
   </main>
 
   <dialog id="rtc-dialog" class="dialog">
-    <form method="dialog"><button class="dialog-close" aria-label="Close" value="close">Close</button></form>
-    <div class="dialog-kicker">forumRTC</div>
-    <h2>Connect peers</h2>
-    <p class="dialog-intro">No sign-up or forum server is needed. Exchange RTC code directly.</p>
-    <div class="connect-step"><div class="step-number">1</div><div><h3>Start RTC</h3><p>Paste an RTC code or create an offer</p></div></div>
-    <button class="button button-primary full-button" id="make-offer-button" type="button">Create RTC code</button>
-    <label class="field-label" for="signal-input">Paste RTC code</label>
+    <form method="dialog"><button class="dialog-close icon-only" aria-label="Close" value="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6 6.4 5Z"/></svg></button></form>
+    <h2>Peers</h2>
+    <button class="button button-primary full-button icon-only labeled-icon" id="make-offer-button" type="button" aria-label="Create RTC code" title="Create RTC code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v7l5-5 1.4 1.4-6.4 6.4-6.4-6.4L8 6l3 3V4Zm-7 14h16v2H4v-2Z"/></svg></button>
+    <label class="field-label" for="signal-input">RTC code</label>
     <textarea id="signal-input" class="signal-input" rows="3" spellcheck="false"></textarea>
-    <div class="dialog-actions"><button class="button button-secondary" id="accept-offer-button" type="button">Accept offer</button><button class="button button-primary" id="accept-answer-button" type="button">Accept answer</button></div>
-    <div id="signal-output-wrap" class="signal-output-wrap" hidden><label class="field-label" for="signal-output">Your RTC code</label><textarea id="signal-output" class="signal-output" rows="3" readonly></textarea><button class="button button-secondary copy-button" id="copy-code-button" type="button">Copy code</button></div>
-    <p class="dialog-hint" id="rtc-status" aria-live="polite">forumRTC is experimental</p>
+    <div class="dialog-actions"><button class="button button-secondary icon-only" id="accept-offer-button" type="button" aria-label="Accept offer" title="Accept offer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 16.2-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5L9 16.2Z"/></svg></button><button class="button button-primary icon-only" id="accept-answer-button" type="button" aria-label="Accept answer" title="Accept answer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 16.2-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5L9 16.2Z"/></svg></button></div>
+    <div id="signal-output-wrap" class="signal-output-wrap" hidden><label class="field-label" for="signal-output">RTC code</label><textarea id="signal-output" class="signal-output" rows="3" readonly></textarea><button class="button button-secondary icon-only copy-button" id="copy-code-button" type="button" aria-label="Copy code" title="Copy code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V3h13v13h-4v5H3V7h5Zm2-2v2h7v7h2V5h-9ZM5 9v10h10V9H5Z"/></svg></button></div>
+    <p class="dialog-hint" id="rtc-status" aria-live="polite"></p>
   </dialog>
 
   <dialog id="topic-dialog" class="dialog small-dialog">
-    <form method="dialog"><button class="dialog-close" aria-label="Close" value="close">Close</button></form>
-    <div class="dialog-kicker">MAKE A SPACE</div><h2>Start a topic</h2>
-    <form id="topic-form"><label class="field-label" for="new-topic-name">Topic name</label><input id="new-topic-name" class="text-input" maxlength="36" required><label class="field-label" for="new-topic-description">Description</label><textarea id="new-topic-description" class="text-input" maxlength="160" rows="3"></textarea><button class="button button-primary full-button" type="submit">Create topic</button></form>
+    <form method="dialog"><button class="dialog-close icon-only" aria-label="Close" value="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6 6.4 5Z"/></svg></button></form>
+    <form id="topic-form"><label class="field-label" for="new-topic-name">Name</label><input id="new-topic-name" class="text-input" maxlength="36" required><label class="field-label" for="new-topic-description">Description</label><textarea id="new-topic-description" class="text-input" maxlength="160" rows="3"></textarea><button class="button button-primary icon-only full-button labeled-icon" type="submit" aria-label="Create topic" title="Create topic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg></button></form>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>

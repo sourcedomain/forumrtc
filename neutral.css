@@ -1,1 +1,166 @@
-// neutral overrides for forumRTC
+:root {
+  --ink: #272727;
+  --muted: #707070;
+  --line: #ddddda;
+  --paper: #f7f7f5;
+  --white: #fff;
+  --green: #555555;
+  --mint: #eeeeec;
+  --peach: #eeeeec;
+  --yellow: #777777;
+}
+
+body,
+button,
+input,
+textarea {
+  letter-spacing: normal;
+}
+
+.icon-only {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.icon-only svg,
+.brand-mark svg,
+.vote-button svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.full-button.icon-only,
+.copy-button.icon-only {
+  width: 100%;
+}
+
+.dialog-close.icon-only {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  font-size: 0;
+}
+
+.dialog-close.icon-only svg {
+  width: 16px;
+  height: 16px;
+}
+
+.brand-mark,
+.button-primary,
+.avatar,
+.network-indicator i.online {
+  background: #555555;
+  color: #fff;
+}
+
+.button-primary:hover,
+.icon-button:hover,
+.topic-link.active,
+.reaction.selected,
+.vote-button.selected {
+  background: #eeeeec;
+  color: #333;
+}
+
+.topic-link.active {
+  border: 1px solid #d4d4d1;
+}
+
+.sidebar {
+  padding-top: 0;
+}
+
+.sidebar-heading,
+.welcome-strip,
+.sidebar-note,
+.eyebrow,
+.composer-footer a,
+footer,
+.dialog-kicker,
+.connect-step {
+  display: none;
+}
+
+.topic-header {
+  margin-top: 0;
+}
+
+.feed-heading {
+  min-height: 0;
+  margin-bottom: 14px;
+}
+
+.vote-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: #555;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.vote-button:hover,
+.vote-button.selected {
+  border-color: #777;
+  background: #eeeeec;
+  color: #333;
+}
+
+#profile-button {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+  position: relative;
+}
+
+#profile-button::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid #555;
+  border-radius: 50% 50% 45% 45%;
+}
+
+#profile-button::after {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 8px;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  border: 2px solid #555;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+
+.network-indicator {
+  min-width: 8px;
+}
+
+@media (max-width: 760px) {
+  .layout {
+    display: block;
+  }
+
+  .topic-header {
+    margin-top: 0;
+  }
+}
