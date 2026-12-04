@@ -8,12 +8,13 @@
     { id: 'off-topic', name: 'Off topic', description: 'The other things on your mind.', icon: '☁' }
   ];
   const $ = (selector) => document.querySelector(selector);
-  const makeId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const makeId = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const identity = getIdentity();
   let toastTimer;
   let state = loadState();
   let activeTopic = state.topics[0]?.id || 'welcome';
   const peers = new Set();
+  let pendingPeerConnection = null;
 
   function getIdentity() {
     let value = localStorage.getItem('commonplace-peer-id');
@@ -167,7 +168,8 @@
   async function createInvite() {
     try {
       $('#connection-status').textContent = 'Gathering connection details… this can take a few seconds.';
-      const pc = new RTCPeerConnection(rtcConfig); const channel = pc.createDataChannel('commonplace'); registerPeer(channel);
+      const pc = new RTCPeerConnection(rtcConfig); pendingPeerConnection = pc;
+      const channel = pc.createDataChannel('commonplace'); registerPeer(channel);
       await pc.setLocalDescription(await pc.createOffer()); await waitForIce(pc);
       $('#signal-output').value = encodeSignal(pc.localDescription); $('#signal-output-wrap').hidden = false;
       $('#connection-status').textContent = 'Send this invite code to your peer. When they reply, paste their response code above and choose “Finish connection”.';
@@ -186,14 +188,10 @@
   async function finishConnection() {
     try {
       const answer = decodeSignal($('#signal-input').value); if (answer.type !== 'answer') throw new Error('This is an invite code. Choose “Respond to invite” instead.');
-      const pc = [...peers].find(peer => peer.connection?.signalingState === 'have-local-offer');
-      if (!pc) throw new Error('No pending invite on this page. Create an invite first, then paste its response.');
-      await pc.connection.setRemoteDescription(answer); $('#connection-status').textContent = 'Response accepted — connecting…';
+      if (!pendingPeerConnection) throw new Error('No pending invite on this page. Create an invite first, then paste its response.');
+      await pendingPeerConnection.setRemoteDescription(answer); $('#connection-status').textContent = 'Response accepted — connecting…';
     } catch (error) { $('#connection-status').textContent = error.message || 'Could not finish the connection.'; }
   }
-  // Keep the initiating RTCPeerConnection associated with its channel for answer application.
-  const originalRegisterPeer = registerPeer;
-  registerPeer = function(channel, connection) { if (connection) channel.connection = connection; originalRegisterPeer(channel); };
   $('#make-offer-button').addEventListener('click', createInvite);
   $('#accept-offer-button').addEventListener('click', respondToInvite);
   $('#accept-answer-button').addEventListener('click', finishConnection);
@@ -209,7 +207,7 @@
   });
   $('#add-topic-button').addEventListener('click', () => $('#topic-dialog').showModal());
   $('#topic-form').addEventListener('submit', event => {
-    event.preventDefault(); const name = $('#new-topic-name').value.trim(); if (!name) return;
+    event.preventEvent; const name = $('#new-topic-name').value.trim(); if (!name) return;
     const topic = { id: makeId(), name, description: $('#new-topic-description').value.trim() || 'A space for conversation.', icon: '✳', updatedAt: Date.now() };
     state.topics.push(topic); activeTopic = topic.id; persist(); render(); broadcastState(); $('#topic-dialog').close(); event.target.reset();
   });
