@@ -26,9 +26,11 @@
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved && Array.isArray(saved.topics) && Array.isArray(saved.posts)) return saved;
+      if (saved && Array.isArray(saved.topics) && Array.isArray(saved.posts)) {
+        return { topics: saved.topics, posts: saved.posts, votes: Array.isArray(saved.votes) ? saved.votes : [] };
+      }
     } catch (_) {}
-    return { topics: DEFAULT_TOPICS.map(topic => ({ ...topic })), posts: [] };
+    return { topics: DEFAULT_TOPICS.map(topic => ({ ...topic })), posts: [], votes: [] };
   }
 
   function persist() {
@@ -147,6 +149,48 @@
     }
   }
 
+  function canonicalVote(vote) {
+    return JSON.stringify({
+      id: vote.id,
+      postId: vote.postId,
+      author: vote.author,
+      value: vote.value,
+      createdAt: vote.createdAt,
+      publicKey: vote.publicKey
+    });
+  }
+
+  async function signVote(vote) {
+    vote.publicKey = publicJwk;
+    vote.signature = toBase64Url(await crypto.subtle.sign(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      identityKeys.privateKey,
+      new TextEncoder().encode(canonicalVote(vote))
+    ));
+    return vote;
+  }
+
+  async function verifyVote(vote) {
+    try {
+      if (!vote || typeof vote.id !== 'string' || typeof vote.postId !== 'string'
+        || typeof vote.author !== 'string' || ![0, 1].includes(vote.value)
+        || typeof vote.createdAt !== 'number' || !vote.publicKey || typeof vote.signature !== 'string') return false;
+      const key = await crypto.subtle.importKey(
+        'jwk', vote.publicKey, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']
+      );
+      const fingerprint = await crypto.subtle.digest(
+        'SHA-256', new TextEncoder().encode(JSON.stringify(vote.publicKey))
+      );
+      if (vote.author !== `fr_${toBase64Url(new Uint8Array(fingerprint))}`) return false;
+      return crypto.subtle.verify(
+        { name: 'ECDSA', hash: 'SHA-256' }, key, fromBase64Url(vote.signature),
+        new TextEncoder().encode(canonicalVote(vote))
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
   function addInterface() {
     const actions = $('.top-actions');
     if (!actions) return;
@@ -176,7 +220,18 @@
     $('#save-profile').addEventListener('click', saveProfile);
 
     const style = document.createElement('style');
-    style.textContent = '.profile-id{overflow-wrap:anywhere;color:var(--muted);font:11px ui-monospace,monospace}.profile-bio{display:block;resize:vertical;min-height:72px}';
+    style.textContent = `
+      :root { --ink:#272727; --muted:#707070; --line:#ddddda; --paper:#f7f7f5; --white:#fff; --green:#555555; --mint:#eeeeec; --peach:#eeeeec; --yellow:#777777; }
+      body, button, input, textarea { letter-spacing:normal; }
+      .brand-mark,.button-primary,.avatar,.network-indicator i.online { background:#555555;color:#fff; }
+      .button-primary:hover,.icon-button:hover,.topic-link.active,.reaction.selected { background:#eeeeec;color:#333; }
+      .topic-link.active { background:#eeeeec;color:#333; }
+      .reaction.selected { border-color:#777; }
+      .profile-id{overflow-wrap:anywhere;color:var(--muted);font:11px ui-monospace,monospace}.profile-bio{display:block;resize:vertical;min-height:72px}
+      .discussion-card{letter-spacing:normal}
+      .vote-button{display:inline-flex;align-items:center;gap:7px;margin-top:2px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#555;font-size:11px;cursor:pointer}
+      .vote-button:hover,.vote-button.selected{border-color:#777;background:#eeeeec;color:#333}
+    `;
     document.head.append(style);
   }
 
@@ -260,8 +315,41 @@
     const text = document.createElement('p');
     text.className = 'post-text';
     text.textContent = String(post.text ?? '');
-    card.append(meta, text);
+
+    const vote = state.votes.find(item => item.postId === post.id && item.author === identity);
+    const count = state.votes.filter(item => item.postId === post.id && item.value === 1).length;
+    const voteButton = document.createElement('button');
+    voteButton.type = 'button';
+    voteButton.className = `vote-button${vote?.value === 1 ? ' selected' : ''}`;
+    voteButton.setAttribute('aria-pressed', vote?.value === 1 ? 'true' : 'false');
+    voteButton.textContent = `Vote · ${count}`;
+    voteButton.addEventListener('click', () => toggleVote(post.id));
+
+    card.append(meta, text, voteButton);
     return card;
+  }
+
+  async function toggleVote(postId) {
+    if (!state.posts.some(post => post.id === postId)) return;
+    const existingIndex = state.votes.findIndex(vote => vote.postId === postId && vote.author === identity);
+    const existing = existingIndex >= 0 ? state.votes[existingIndex] : null;
+    const nextValue = existing?.value === 1 ? 0 : 1;
+    const vote = {
+      id: existing?.id || makeId(), postId, author: identity,
+      value: nextValue, createdAt: Date.now()
+    };
+    try {
+      await signVote(vote);
+      if (existingIndex >= 0) state.votes[existingIndex] = vote;
+      else state.votes.push(vote);
+      if (state.votes.length > 1000) state.votes.splice(0, state.votes.length - 1000);
+      persist();
+      render();
+      broadcastState();
+      showToast(nextValue ? 'Vote added' : 'Vote removed');
+    } catch (error) {
+      showToast(error.message || 'Could not sign vote');
+    }
   }
 
   function timeAgo(timestamp) {
@@ -283,7 +371,10 @@
 
   async function mergeState(incoming) {
     if (!incoming || !Array.isArray(incoming.topics) || !Array.isArray(incoming.posts)
-      || incoming.topics.length > 100 || incoming.posts.length > 500) throw new Error('Invalid peer state.');
+      || incoming.topics.length > 100 || incoming.posts.length > 500
+      || (incoming.votes && (!Array.isArray(incoming.votes) || incoming.votes.length > 1000))) {
+      throw new Error('Invalid peer state.');
+    }
     let changed = false;
     for (const topic of incoming.topics) {
       if (!validTopic(topic)) throw new Error('Invalid topic received.');
@@ -299,7 +390,15 @@
       if (!state.topics.some(topic => topic.id === post.topicId)) throw new Error('Post references an unknown topic.');
       if (!state.posts.some(item => item.id === post.id)) { state.posts.push(post); changed = true; }
     }
+    for (const vote of incoming.votes || []) {
+      if (!await verifyVote(vote)) throw new Error('Unsigned or invalid vote received.');
+      if (!state.posts.some(post => post.id === vote.postId)) throw new Error('Vote references an unknown post.');
+      const existing = state.votes.find(item => item.author === vote.author && item.postId === vote.postId);
+      if (!existing) { state.votes.push(vote); changed = true; }
+      else if (vote.createdAt > existing.createdAt) { Object.assign(existing, vote); changed = true; }
+    }
     if (state.posts.length > 500) state.posts.sort((a, b) => b.createdAt - a.createdAt).length = 500;
+    if (state.votes.length > 1000) state.votes.sort((a, b) => b.createdAt - a.createdAt).length = 1000;
     if (changed) { persist(); render(); }
     return changed;
   }
@@ -376,7 +475,6 @@
     }
   }
 
-  // Host candidates only: this strict mode does not contact public STUN/TURN servers.
   const rtcConfig = { iceServers: [], bundlePolicy: 'max-bundle' };
 
   async function createInvite() {
