@@ -1,23 +1,23 @@
 (() => {
   'use strict';
-  const STORAGE_KEY = 'commonplace-forum-v1';
+  const STORAGE_KEY = 'forumrtc';
   const DEFAULT_TOPICS = [
-    { id: 'welcome', name: 'Welcome', description: 'Introductions, questions, and a little bit of everything.', icon: '' },
-    { id: 'ideas', name: 'Ideas & making', description: "Things you're building, dreaming up, or figuring out.", icon: '' },
-    { id: 'off-topic', name: 'Off topic', description: 'The other things on your mind.', icon: '' }
+    { id: 'course', name: 'Course', description: '', icon: '' },
+    { id: 'discussion', name: 'Discussion', description: '', icon: '' },
+    { id: 'topic', name: 'Topic', description: '', icon: '' }
   ];
   const $ = (selector) => document.querySelector(selector);
   const makeId = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const identity = getIdentity();
   let toastTimer;
   let state = loadState();
-  let activeTopic = state.topics[0]?.id || 'welcome';
+  let activeTopic = state.topics[0]?.id || 'course';
   const peers = new Set();
   let pendingRtcPeer = null;
 
   function getIdentity() {
-    let value = localStorage.getItem('commonplace-peer-id');
-    if (!value) { value = makeId(); localStorage.setItem('commonplace-peer-id', value); }
+    let value = localStorage.getItem('forumid');
+    if (!value) { value = makeId(); localStorage.setItem('forumid', value); }
     return value;
   }
   function loadState() {
@@ -44,14 +44,14 @@
       button.append(name, count); button.addEventListener('click', () => { activeTopic = topic.id; render(); }); $('#topic-list').append(button);
     });
     if (!current) return;
-    $('#topic-eyebrow').textContent = 'TOPIC'; $('#topic-title').textContent = current.name; $('#topic-description').textContent = current.description || 'A space for conversation.';
+    $('#topic-eyebrow').textContent = 'TOPIC'; $('#topic-title').textContent = current.name; $('#topic-description').textContent = current.description || '';
     const posts = state.posts.filter(post => post.topicId === activeTopic).sort((a, b) => b.createdAt - a.createdAt);
     $('#discussion-count').textContent = `${posts.length} ${posts.length === 1 ? 'discussion' : 'discussions'}`;
     const list = $('#discussion-list'); list.replaceChildren();
     if (!posts.length) {
-      const empty = document.createElement('div'); empty.className = 'empty-state';
-      const title = document.createElement('strong'); title.textContent = 'A fresh page';
-      const description = document.createElement('span'); description.textContent = 'Start a discussion and invite someone to join in.';
+      const empty = document.createElement('div'); empty.className = 'empty';
+      const title = document.createElement('strong'); title.textContent = '';
+      const description = document.createElement('span'); description.textContent = 'Start a discussion';
       empty.append(title, description); list.append(empty);
     }
     posts.forEach(post => list.append(createPostCard(post)));
@@ -69,9 +69,9 @@
   }
   function timeAgo(timestamp) {
     const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
-    if (minutes < 1) return 'just now'; if (minutes < 60) return `${minutes}m ago`;
-    const hours = Math.floor(minutes / 60); if (hours < 24) return `${hours}h ago`;
-    const days = Math.floor(hours / 24); if (days < 7) return `${days}d ago`;
+    if (minutes < 1) return 'just now'; if (minutes < 60) return `minutes ago`;
+    const hours = Math.floor(minutes / 60); if (hours < 24) return `hours ago`;
+    const days = Math.floor(hours / 24); if (days < 7) return `days ago`;
     return new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   }
   function mergeState(incoming) {
@@ -97,12 +97,12 @@
   }
   function updateRtcPeers() {
     const count = [...peers].filter(peer => peer.readyState === 'open').length;
-    $('#peer-count').textContent = count ? `${count} RTC ${count === 1 ? 'peer' : 'peers'} active` : 'Only you';
+    $('#peer-count').textContent = count ? `${count} RTC online` : 'start a discussion';
     $('#network-dot').classList.toggle('online', count > 0);
   }
   function registerPeer(channel) {
     peers.add(channel);
-    channel.onopen = () => { updateRtcPeers(); channel.send(JSON.stringify({ type: 'state', state })); showToast('RTC peer active - forum synced'); };
+    channel.onopen = () => { updateRtcPeers(); channel.send(JSON.stringify({ type: 'state', state })); showToast('RTC online'); };
     channel.onmessage = event => {
       try { const message = JSON.parse(event.data); if (message.type === 'state') { mergeState(message.state); channel.send(JSON.stringify({ type: 'state', state })); } }
       catch (_) {}
@@ -129,49 +129,49 @@
     const binary = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
     const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
     const value = JSON.parse(new TextDecoder().decode(bytes));
-    if (!['offer', 'answer'].includes(value.type) || typeof value.sdp !== 'string') throw new Error('That RTC code does not look valid.');
+    if (!['offer', 'answer'].includes(value.type) || typeof value.sdp !== 'string') throw new Error('Could not use');
     return value;
   }
-  const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  const rtcConfig = { iceServers: [{ urls: '' }] };
   async function createInvite() {
     try {
-      $('#rtc-status').textContent = 'Gathering RTC details... this can take a few seconds.';
+      $('#rtc-status').textContent = 'forumRTC';
       const pc = new RTCPeerConnection(rtcConfig); pendingRtcPeer = pc;
       const channel = pc.createDataChannel('commonplace'); registerPeer(channel);
       await pc.setLocalDescription(await pc.createOffer()); await waitForIce(pc);
       $('#signal-output').value = encodeSignal(pc.localDescription); $('#signal-output-wrap').hidden = false;
-      $('#rtc-status').textContent = 'Send this RTC invite code to your peer. When they reply, paste their response code above and choose Finish RTC setup.';
-    } catch (error) { $('#rtc-status').textContent = error.message || 'Could not create an RTC invite.'; }
+      $('#rtc-status').textContent = 'Send to another user';
+    } catch (error) { $('#rtc-status').textContent = error.message || 'Could not make RTC invite'; }
   }
   async function respondToInvite() {
     try {
-      const offer = decodeSignal($('#signal-input').value); if (offer.type !== 'offer') throw new Error('This is a response code. Use Finish RTC setup instead.');
-      $('#rtc-status').textContent = 'Preparing your RTC response...';
+      const offer = decodeSignal($('#signal-input').value); if (offer.type !== 'offer') throw new Error('contact forumRTC');
+      $('#rtc-status').textContent = 'forumRTC';
       const pc = new RTCPeerConnection(rtcConfig); pc.ondatachannel = event => registerPeer(event.channel);
       await pc.setRemoteDescription(offer); await pc.setLocalDescription(await pc.createAnswer()); await waitForIce(pc);
       $('#signal-output').value = encodeSignal(pc.localDescription); $('#signal-output-wrap').hidden = false;
-      $('#rtc-status').textContent = 'Send this RTC response code back to the person who invited you.';
-    } catch (error) { $('#rtc-status').textContent = error.message || 'Could not respond to that RTC invite.'; }
+      $('#rtc-status').textContent = 'RTC online';
+    } catch (error) { $('#rtc-status').textContent = error.message || 'contact forumRTC'; }
   }
   async function finishRtcSetup() {
     try {
-      const answer = decodeSignal($('#signal-input').value); if (answer.type !== 'answer') throw new Error('This is an RTC invite code. Choose Respond to RTC invite instead.');
-      if (!pendingRtcPeer) throw new Error('No pending RTC invite on this page. Create an RTC invite first, then paste its response.');
-      await pendingRtcPeer.setRemoteDescription(answer); $('#rtc-status').textContent = 'RTC response accepted. RTC session starting...';
-    } catch (error) { $('#rtc-status').textContent = error.message || 'Could not finish the RTC setup.'; }
+      const answer = decodeSignal($('#signal-input').value); if (answer.type !== 'answer') throw new Error('contact forumRTC');
+      if (!pendingRtcPeer) throw new Error('RTC invite not on this page, make invite first');
+      await pendingRtcPeer.setRemoteDescription(answer); $('#rtc-status').textContent = 'RTC online';
+    } catch (error) { $('#rtc-status').textContent = error.message || 'contact forumRTC'; }
   }
   $('#make-offer-button').addEventListener('click', createInvite);
   $('#accept-offer-button').addEventListener('click', respondToInvite);
   $('#accept-answer-button').addEventListener('click', finishRtcSetup);
   $('#copy-code-button').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('#signal-output').value); showToast('RTC code copied'); }
-    catch (_) { $('#signal-output').select(); document.execCommand('copy'); showToast('RTC code copied'); }
+    try { await navigator.clipboard.writeText($('#signal-output').value); showToast(''); }
+    catch (_) { $('#signal-output').select(); document.execCommand('copy'); showToast(''); }
   });
   $('#rtc-button').addEventListener('click', () => $('#rtc-dialog').showModal());
   $('#share-topic-button').addEventListener('click', () => {
     const url = new URL(location.href); url.hash = `topic=${encodeURIComponent(activeTopic)}`;
-    if (navigator.share) navigator.share({ title: `${state.topics.find(topic => topic.id === activeTopic)?.name} - Commonplace`, url: url.href }).catch(() => {});
-    else { navigator.clipboard?.writeText(url.href).then(() => showToast('Topic link copied')).catch(() => showToast('Copy this page URL to share the topic')); }
+    if (navigator.share) navigator.share({ title: `${state.topics.find(topic => topic.id === activeTopic)?.name} on forumRTC`, url: url.href }).catch(() => {});
+    else { navigator.clipboard?.writeText(url.href).then(() => showToast('Topic link copied')).catch(() => showToast('')); }
   });
   $('#add-topic-button').addEventListener('click', () => $('#topic-dialog').showModal());
   $('#topic-form').addEventListener('submit', event => {
@@ -179,7 +179,7 @@
   });
   $('#topic-form').onsubmit = event => {
     event.preventDefault(); const name = $('#new-topic-name').value.trim(); if (!name) return;
-    const topic = { id: makeId(), name, description: $('#new-topic-description').value.trim() || 'A space for conversation.', icon: '', updatedAt: Date.now() };
+    const topic = { id: makeId(), name, description: $('#new-topic-description').value.trim() || '', icon: '', updatedAt: Date.now() };
     state.topics.push(topic); activeTopic = topic.id; persist(); render(); broadcastState(); $('#topic-dialog').close(); event.target.reset();
   };
   $('#post-form').addEventListener('submit', event => {
