@@ -207,7 +207,7 @@
   });
   $('#add-topic-button').addEventListener('click', () => $('#topic-dialog').showModal());
   $('#topic-form').addEventListener('submit', event => {
-    event.preventEvent; const name = $('#new-topic-name').value.trim(); if (!name) return;
+    event.preventDefault(); const name = $('#new-topic-name').value.trim(); if (!name) return;
     const topic = { id: makeId(), name, description: $('#new-topic-description').value.trim() || 'A space for conversation.', icon: '✳', updatedAt: Date.now() };
     state.topics.push(topic); activeTopic = topic.id; persist(); render(); broadcastState(); $('#topic-dialog').close(); event.target.reset();
   });
